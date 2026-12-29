@@ -1,0 +1,51 @@
+# Deploys a published release. To roll back, start it again with the previous version.
+# It fails on purpose until the "Deploy" step is written for the product.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release to deploy (for example 1.2.0)
+        required: true
+        type: string
+      environment:
+        description: Target environment
+        required: true
+        type: environment
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      VERSION: ${{ inputs.version }} # Never put an input directly into a command.
+      SMOKE_TEST_URL: ${{ vars.SMOKE_TEST_URL }}
+    steps:
+      - name: The release was published by a person
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The version must look like 1.2.0"; exit 1; }
+          draft="$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          [[ "$draft" == "false" ]] || { echo "::error::v$VERSION is not published"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
+      - name: Deploy
+        run: |
+          echo "::error::Deployment is not configured. Replace this step; see standards/operations.md"
+          exit 1
+      - name: Smoke test
+        run: |
+          [[ -n "$SMOKE_TEST_URL" ]] || { echo "::error::Set the variable SMOKE_TEST_URL"; exit 1; }
+          curl --fail --silent --show-error --max-time 10 --retry 10 --retry-delay 6 --retry-all-errors "$SMOKE_TEST_URL"

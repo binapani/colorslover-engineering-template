@@ -1,0 +1,13 @@
+# Fill this file for each product before implementation.
+product_name: ""
+product_type: "" # game | web-app | mobile-app | api | ai-product | other
+template_version: "0.2.0"
+owner: ""
+repository: ""
+primary_users: []
+technology_stack: []
+deployment_targets: []
+data_sensitivity: "to-be-assessed"
+ai_features: false
+selected_modules: []
+ci_exception: "" # only when no workflow can test the product: say how it is tested instead

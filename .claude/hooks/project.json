@@ -1,0 +1,27 @@
+{
+  "ask_before_editing": [
+    ".claude/settings.json",
+    ".claude/hooks/*",
+    "*migrations/versions/*.py",
+    "*Migrations/*.cs"
+  ],
+  "risky_commands": {
+    "\\balembic\\b.*\\bdowngrade\\b": "This rolls back database migrations and can delete data.",
+    "\\bdotnet\\s+ef\\s+database\\s+(?:drop|update\\s+0)\\b": "This deletes database data.",
+    "\\b(?:drop\\s+(?:database|schema|table)|truncate\\s+(?:table\\s+)?\\w|delete\\s+from\\s+\\w)": "This deletes database data.",
+    "\\bdropdb\\b": "This deletes a database.",
+    "\\bdocker\\b.*\\b(?:down\\b.*\\s(?:-v|--volumes)|volume\\s+(?:rm|prune))\\b": "This deletes stored container data.",
+    "\\brm\\s+(?:-\\w+\\s+)*-\\w*r|\\bremove-item\\b.*-recurse\\b": "This deletes a folder with everything in it."
+  },
+  "areas": [
+    {
+      "name": "template",
+      "path": ".",
+      "suffixes": [".py", ".md", ".json", ".yml", ".yaml"],
+      "checks": {
+        "Setup check": ["python", "scripts/validate_setup.py"],
+        "Tests": ["python", "-m", "unittest", "discover", "-s", "tests"]
+      }
+    }
+  ]
+}

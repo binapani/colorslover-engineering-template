@@ -1,0 +1,35 @@
+# Checks the engineering foundation. The code of a product is tested by its own ci-<technology>.yml.
+# This check fails in a product that has none, so untested code never looks tested.
+name: CI Foundation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  foundation:
+    name: Foundation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Structure, agents, workflows, links and versions
+        run: python scripts/validate_setup.py
+      - name: Tests of the hooks
+        run: python -m unittest discover -s .claude/hooks
+      - name: Tests of the template
+        if: hashFiles('TEMPLATE-MANIFEST.json') != ''
+        run: python -m unittest discover -s tests

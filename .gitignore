@@ -1,0 +1,46 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+credentials/
+
+# Local data and generated output
+*.db
+*.sqlite
+*.sqlite3
+coverage/
+dist/
+build/
+bin/
+obj/
+node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.ruff_cache/
+.angular/
+playwright-report/
+test-results/
+
+# Claude Code
+.claude/settings.local.json
+.claude/.state/
+
+# Unity and Android
+/[Ll]ibrary/
+/[Tt]emp/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uilds/
+*.apk
+*.aab

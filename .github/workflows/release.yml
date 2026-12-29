@@ -1,0 +1,76 @@
+# Prepares a DRAFT release. Nothing is public until a person publishes the draft on GitHub.
+# That publication is the approval, and it creates the tag. It works on every GitHub plan.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, the same as in the VERSION file (for example 1.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  VERSION: ${{ inputs.version }} # Never put an input directly into a command.
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version, changelog and branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The version must look like 1.2.0"
+          [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] || fail "Release from $DEFAULT_BRANCH only"
+          [[ "$(tr -d '[:space:]' < VERSION)" == "$VERSION" ]] || fail "The VERSION file has another version"
+          grep -qF "## $VERSION" CHANGELOG.md || fail "CHANGELOG.md has no section for $VERSION"
+          ! git rev-parse -q --verify "refs/tags/v$VERSION" || fail "v$VERSION already exists"
+      - name: All checks passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list --commit "$GITHUB_SHA" --limit 200 --json workflowName,conclusion,createdAt > runs.json
+          latest='[.[] | select((.workflowName | startswith("CI")) or .workflowName == "Security")]
+            | group_by(.workflowName) | map(max_by(.createdAt))'
+          jq -r "$latest | .[] | \"\(.workflowName): \(.conclusion)\"" runs.json
+          jq -e "$latest | (map(.workflowName) | index(\"Security\") != null and any(startswith(\"CI\")))
+            and all(.conclusion == \"success\")" runs.json > /dev/null \
+            || { echo "::error::CI and Security must have passed for $GITHUB_SHA"; exit 1; }
+
+  # A product that delivers files builds them in a job here, and adds them to the draft below.
+
+  draft:
+    name: Create the draft
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v title="## $VERSION" 'index($0, title) == 1 {found = 1; next} /^## / {found = 0} found' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md
+          echo "Draft v$VERSION is ready. A person must check and publish it." >> "$GITHUB_STEP_SUMMARY"
